@@ -1,391 +1,124 @@
-import logging
-  2 from telegram import Update, ReplyKeyboardMarkup, ReplyKeyboardRemove
-  3 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes, ConversationHandler
-  4 
-  5 # Настройка логирования 
-  6 logging.basicConfig(
-  7     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-  8     level=logging.INFO
-  9 )   
- 10 logger = logging.getLogger(__name__)
- 11 
- 12 # Токен бота (замените на ваш)
- 13 TOKEN = "8437708869:AAF1OKd4nUkqWI2o0gzEBaxG5PnXbcPZUWw"
- 14     
- 15 # Состояния для опроса
- 16 QUESTIONS = range(10)  # 10 вопросов
- 17     
- 18 # Вопросы и варианты ответов с изображениями
- 19 questions = [
- 20     {   
- 21         "question": "🎯 Как бы вы поступили в смертельно опасной ситуации?",
- 22         "options": ["Бросился бы спасать других", "Разработал бы сложный план выживания", "Действовал бы по чести и совести", "Сделал бы все для собственного выживания"],
- 23         "image": "https://avatars.mds.yandex.net/i?id=e875c09ecf5a5b2c406f0c888ada0380_l-5869770-images-thumbs&n=13v"  # Изображение опасной ситуации
- 24     },  
- 25     {   
- 26         "question": "💼 Какую роль вы играете в команде?",
- 27         "options": ["Вдохновляющий лидер", "Гениальный стратег", "Мудрый наставник", "Независимый одиночка", "Преданный исполнитель"],
- 28         "image": "https://avatars.mds.yandex.net/i?id=f7c49c81b7bdb589f4c293da95db5b42_l-10703615-images-thumbs&n=13"  # Командная работа
- 29     },
- 30     {   
- 31         "question": "💰 Что движет вашими поступками?",
- 32         "options": ["Справедливость и честь", "Деньги и богатство", "Выживание любой ценой", "Власть и контроль", "Любовь к семье"],
- 33         "image": "https://avatars.mds.yandex.net/i?id=c214976be316c36621e9795545dff34d48032d03-2816445-images-thumbs&n=13"  # Деньги и мораль
- 34     },          
- 35     {           
- 36         "question": "🎮 Ваша игровая стратегия?",
- 37         "options": ["Играть честно по правилам", "Находить лазейки в системе", "Объединяться с сильными игроками", "Уничтожать конкурентов", "Наблюдать и анализировать"],
- 38         "image": "https://avatars.mds.yandex.net/i?id=2975428a3c9626e49a0461794fc4157a_l-7757653-images-thumbs&ref=rim&n=13&w=1280&h=720"  # Игровая стратегия
- 39     },
- 40     {
- 41         "question": "👥 Ваше отношение к незнакомцам?",
- 42         "options": ["Доверяю до первой ошибки", "Подозреваю всех изначально", "Использую для достижения целей", "Стараюсь избегать контактов", "Помогаю тем, кто слабее"],
- 43         "image": "https://i.pinimg.com/originals/91/e9/d1/91e9d1c171300a787f2bc26d58bd1758.jpg"  # Социальные взаимодействия
- 44     },
- 45     {   
- 46         "question": "💔 Как вы поступаете с предателями?",
- 47         "options": ["Прощаю и даю второй шанс", "Отдаляюсь без конфликта", "Жестоко наказываю", "Использую против них же", "Игнорирую и двигаюсь дальше"],
- 48         "image": "https://pic.rutube.ru/playlist/3a70fd11-2200-11f0-9958-66f6a5722410.jpg"  # Предательство
- 49     },
- 50     {
- 51         "question": "🔥 В критический момент вы:",
- 52         "options": ["Действуете на эмоциях", "Сохраняете ледяное спокойствие", "Ищете поддержки у других", "Думаете только о себе", "Анализируете все варианты"],
- 53         "image": "https://avatars.mds.yandex.net/i?id=8ea4f97982075b7477b9e79a847f696d_l-5288592-images-thumbs&n=13"  # Критический момент
- 54     },
- 55     {
- 56         "question": "🎭 Ваша жизненная философия:",
- 57         "options": ["Жить честно и правильно", "Побеждает сильнейший", "Деньги решают все", "Семья - главная ценность", "Мир жесток, нужно быть умнее"],
- 58         "image": "https://avatars.dzeninfra.ru/get-zen_doc/271828/pub_6766adc933e6ea36adeebf60_6766b4fa3558ba262ba5c45a/scale_1200"  # Философия жизни
- 59     },  
- 60     {   
- 61         "question": "🤝 Для вас дружба - это:",
- 62         "options": ["Священная клятва", "Временный союз", "Средство для достижения целей", "Роскошь, которую нельзя себе позволить", "Поддержка в трудную минуту"],
- 63         "image": "https://i.pinimg.com/originals/7a/f1/32/7af13254f459a88e5edcf99235899866.jpg"  # Дружба
- 64     },
- 65     {
- 66         "question": "🏆 Что для вас значит победа?",
- 67         "options": ["Возможность помочь другим", "Личное триумф", "Финансовый успех", "Выживание", "Удовлетворение от процесса"],
- 68         "image": "https://avatars.mds.yandex.net/i?id=2969029425333209a588c8f07da8cbcf_l-12532493-images-thumbs&n=13"  # Победа
- 69     }
- 70 ]   
- 71         
- 72 # Расширенный список персонажей с реальными изображениями
- 73 characters = {
-  "Сон Ги-хун": {
- 75         "description": "💖 ДОБРЫЙ СЕРДЦЕМ ЛИДЕР\n\nВы, как Ги-хун, обладаете огромным сердцем и готовы жертвовать собой ради других. Ваша сила - в человечности, эмпатии и способности объединять людей. Вы верите в добро, даже когда мир показы    вает свою жестокую сторону. Люди тянутся к вам, чувствуя вашу искренность.",
- 76         "traits": ["эмпатия", "альтруизм", "лидерство", "рискованность"],
- 77         "weaknesses": ["излишняя доверчивость", "эмоциональность"],
- 78         "image": "https://static.kinoafisha.info/k/articles/1200/upload/articles/432349243503.jpg"  # Ги-хун
- 79     },
- 80     "Кан Сэбёк": {
- 81         "description": "🎯 ХОЛОДНЫЙ РАСЧЕТ СТРАТЕГА\n\nВы расчетливы, умны и не поддаетесь эмоциям, как Сэбёк. Ваш аналитический ум всегда на несколько шагов впереди противников. Вы умеете находить нестандартные решения в самых безвыходных с    итуациях. Холодный расчет и самоконтроль - ваше главное оружие.",
- 82         "traits": ["аналитичность", "хладнокровие", "независимость", "прагматизм"],
- 83         "weaknesses": ["закрытость", "недоверие к другим"],
- 84         "image": "https://i.pinimg.com/originals/bc/c6/b2/bcc6b275d63ff9a277928fd2060cc32c.jpg"  # Сэбёк
- 85     },
- 86     "Чо Сан-у": {
- 87         "description": "😈 БЕСПРИНЦИПНЫЙ МАНИПУЛЯТОР\n\nВы готовы на все для достижения цели, как Сан-у. Ваша харизма, интеллект и умение манипулировать людьми помогают вам добиваться своего. Вы понимаете, что в жестоком мире нужно быть жест    оким. Но помните - жажда власти может уничтожить даже самых сильных.",
- 88         "traits": ["амбициозность", "манипулятивность", "интеллект", "решительность"],
- 89         "weaknesses": ["эгоизм", "безжалостность", "паранойя"],
- 90         "image": "https://i.pinimg.com/736x/a4/55/e0/a455e0ccd1f484413628e718b760cd41.jpg"  # Сан-у
- 91     },
- 92     "О Иль-нам": {
- 93         "description": "🎪 МУДРЫЙ НАБЛЮДАТЕЛЬ ЖИЗНИ\n\nВы, как старик Иль-нам, предпочитаете наблюдать со стороны. Ваша мудрость и жизненный опыт помогают видеть то, что скрыто от других. Вы понимаете - не все так просто, как кажется на перв    ый взгляд. Иногда лучшее действие - это бездействие.",
- 94         "traits": ["мудрость", "наблюдательность", "терпение", "проницательность"],
- 95         "weaknesses": ["пассивность", "цинизм"],
- 96         "image": "https://variety.com/wp-content/uploads/2022/06/Oh-Yeong-su.jpg?w=1000&h=667&crop=1"  # Иль-нам
- 97     }, 
- 98     "Али Абдул": {
- 99         "description": "🤝 ЧЕСТНЫЙ И ПРЕДАННЫЙ ВОИН\n\nВы прямолинейны, честны и верны своим принципам, как Али. Ваша сила - в физической мощи и безоговорочной преданности. Вы всегда держите слово и готовы защищать слабых. Люди доверяют вам,     чувствуя вашу искренность и надежность.",
-100         "traits": ["честность", "преданность", "сила", "прямолинейность"],
-101         "weaknesses": ["наивность", "излишняя доверчивость"],
-102         "image": "https://i.imgur.com/ali-squid-game.jpeg"  # Али
-103     },
-104     "Хван Джун-хо": {
-105         "description": "🕵️r<200d>♂️ ЦЕЛЕУСТРЕМЛЕННЫЙ ИСКАТЕЛЬ ПРАВДЫ\n\nВы, как полицейский Джун-хо, не боитесь рисковать ради правды. Ваша целеустремленность, смелость и детективные навыки помогают вам идти до конца в любом расследовании. Вы     не сдаетесь, пока не найдете ответы на все вопросы.",
-106         "traits": ["решительность", "смелость", "аналитичность", "упорство"],
-107         "weaknesses": ["одержимость", "рискованность"],
-108         "image": "https://i.imgur.com/jun-ho-squid-game.jpeg"  # Джун-хо
-109     },
-110     "Ми-нёо (Доктор)": {
-111         "description": "💉 ПРАГМАТИЧНЫЙ ВЫЖИВАЛЬЩИК\n\nВы, как доктор, готовы на компромиссы ради выживания. Ваш прагматизм помогает вам находить выгодные союзы и использовать ситуации себе во благо. Вы понимаете, что в экстремальных условия    х мораль может быть гибкой.",
-112         "traits": ["прагматизм", "адаптивность", "находчивость", "выживаемость"],
-113         "weaknesses": ["оппортунизм", "отсутствие принципов"],
-114         "image": "https://i.imgur.com/doctor-squid-game.jpeg"  # Доктор
-115     },  
-116     "Чан Док-су": {
-117         "description": "💪 ЖЕСТОКИЙ СИЛОВИК\n\nВы полагаетесь на грубую силу и запугивание, как Док-су. Ваша физическая мощь и агрессия помогают вам доминировать в любой ситуации. Вы верите, что сила - главный аргумент в споре.",
-118         "traits": ["физическая сила", "агрессия", "доминирование", "уверенность"],
-119         "weaknesses": ["импульсивность", "недальновидность", "жестокость"],
-120         "image": "https://i.imgur.com/deok-su-squid-game.jpeg"  # Док-су
-121     },  
-122     "Хан Мин-ё": {
-123         "description": "👁️ <200d>🗨️  СЛОЖНЫЙ ПСИХОЛОГ\n\nВы обладаете глубоким пониманием человеческой природы, как Мин-ё. Ваша способность читать людей и предсказывать их поступки делает вас опасным противником. Вы играете в игры, которые дру    гие даже не замечают.",
-124         "traits": ["психологичность", "манипулятивность", "проницательность", "расчетливость"],
-125         "weaknesses": ["манипулятивность", "цинизм", "одиночество"],
-126         "image": "https://i.imgur.com/min-nyeo-squid-game.jpeg"  # Мин-ё
-127     }
-128 }       
-129         
-130 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-131     """Команда /start - начало опроса"""
-132     user = update.message.from_user
-133         
-134     # Отправляем приветственное изображение
-135     welcome_image = "https://i.imgur.com/squid-game-welcome.jpeg"
+405         character_scores["Кан Сэбёк"] += 2
+406         character_scores["О Иль-нам"] += 1
+407         character_scores["Хан Мин-ё"] += 1
+408 
+409     if traits['risk'] > 4:
+410         character_scores["Юн Хён-су"] += 3
+411         character_scores["Пак Тэ-мин"] += 2
+412         character_scores["Хван Джун-хо"] += 1
+413 
+414     if traits['intuition'] > 4:
+415         character_scores["Пак Тэ-мин"] += 2
+416         character_scores["Юн Хён-су"] += 2
+417         character_scores["Хан Мин-ё"] += 1
+418 
+419     if traits['strength'] > 4:
+420         character_scores["Чан Док-су"] += 3
+421         character_scores["Али Абдул"] += 2
+422         character_scores["Чхве Джи-вон"] += 1
+423 
+424     # Дополнительные факторы на основе конкретных ответов
+425     for i, answer in enumerate(answers):
+426         answer_lower = answer.lower()
+427 
+428         if "справедливость" in answer_lower or "честь" in answer_lower:
+429             character_scores["Сон Ги-хун"] += 1
+430             character_scores["Али Абдул"] += 1
+431 
+432         if "деньги" in answer_lower or "богатство" in answer_lower:
+433             character_scores["Чо Сан-у"] += 1
+434 
+435         if "выживание" in answer_lower or "прагматизм" in answer_lower:
+436             character_scores["Ми-нёо (Доктор)"] += 2
+437 
+438         if "власть" in answer_lower or "контроль" in answer_lower:
+439             character_scores["Ким Джи-хун"] += 2
+440 
+441         if "семья" in answer_lower or "любовь" in answer_lower:
+442             character_scores["Сон Ги-хун"] += 2
+443 
+444         if "анализ" in answer_lower or "логик" in answer_lower:
+445             character_scores["Кан Сэбёк"] += 1
+446             character_scores["Ли Со-джон"] += 1
+447 
+448         if "риск" in answer_lower or "адреналин" in answer_lower:
+449             character_scores["Юн Хён-су"] += 2
+450 
+451         if "защит" in answer_lower or "помощь" in answer_lower:
+452             character_scores["Чхве Джи-вон"] += 2
+453 
+454         if "лидер" in answer_lower or "вдохнов" in answer_lower:
+455             character_scores["Кан Ю-ми"] += 2
+456 
+457         if "адапт" in answer_lower or "гибкость" in answer_lower:
+458             character_scores["Пак Тэ-мин"] += 2
+459 
+460     # Возвращаем персонажа с максимальным количеством очков
+461     return max(character_scores, key=character_scores.get)
+462 
+463 async def show_result(update: Update, context: ContextTypes.DEFAULT_TYPE):
+464     """Показываем детализированный результат с изображением персонажа"""
+465     character = determine_character(context.user_data)
+466     result = characters[character]
+467     traits = context.user_data['personality_traits']
+468 
+469     # Анализ доминирующих черт
+470     dominant_trait = max(traits, key=traits.get)
+471     trait_descriptions = {
+472         'altruism': '🤝 Альтруизм и забота о других',
+473         'logic': '🧠 Логика и рациональность',
+474         'morality': '⚖️ Мораль и принципы',
+475         'social': '👥 Социальность и общительность',
+476         'risk': '🎯 Риск и авантюризм',
+477         'power': '💪 Стремление к власти и контролю',
+478         'intuition': '🔮 Интуиция и предчувствие',
+479         'strength': '🛡️  Сила и защита'
+480     }
+481 
+482     # Отправляем результат с изображением персонажа
+483     await update.message.reply_photo(
+484         photo=result["image"],
+485         caption=f"🎉 ТВОЙ РЕЗУЛЬТАТ!\n\n"
+486                 f"👤 ТЫ - {character.upper()}!\n\n"
+487                 f"{result['description']}\n\n"
+488                 f"🌟 КЛЮЧЕВЫЕ ЧЕРТЫ:\n" + "\n".join(f"• {trait}" for trait in result['traits']) +
+489                 f"\n\n⚡ ДОМИНИРУЮЩАЯ ЧЕРТА:\n{trait_descriptions[dominant_trait]}\n\n"490                 f"🔄 Хочешь пройти тест еще раз? Напиши /test",
+491         reply_markup=ReplyKeyboardMarkup([["🎮 Пройти еще раз"]], resize_keyboard=True)
+492     )
+493     
+494     return ConversationHandler.END
+495         
+496 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+497     """Отмена теста"""
+498     await update.message.reply_text(
 
-137     await update.message.reply_photo(
-138         photo=welcome_image,
-139         caption=f"👋 Привет, {user.first_name}!\n"
-140                 f"🎮 Добро пожаловать в расширенный тест 'Кто ты из Игры в кальмара?'\n\n"
-141                 f"📝 Ответь на 10 глубоких вопросов, и я определю, какой персонаж тебе подходит!\n\n"
-142                 f"🔍 Теперь с улучшенной системой анализа личности!\n\n"
-143                 f"Начнем? Напиши /test или нажми на кнопку ниже!",
-144         reply_markup=ReplyKeyboardMarkup([["🎮 Начать тест"]], resize_keyboard=True)
-145     )
-146 
-147 async def start_test(update: Update, context: ContextTypes.DEFAULT_TYPE):
-148     """Начало теста"""
-149     context.user_data['answers'] = []
-150     context.user_data['personality_traits'] = {
-151         'altruism': 0,      # Альтруизм vs Эгоизм
-152         'logic': 0,         # Логика vs Эмоции  
-153         'morality': 0,      # Мораль vs Прагматизм 
-154         'social': 0,        # Социальность vs Одиночество
-155         'risk': 0,          # Риск vs Осторожность
-156         'power': 0          # Власть vs Справедливость
-157     }   
-158     await ask_question(update, context, 0)
-159     return QUESTIONS[0]
-160         
-161 async def ask_question(update: Update, context: ContextTypes.DEFAULT_TYPE, question_num):
-162     """Задаем вопрос с клавиатурой ответов и изображением"""
-163     question_data = questions[question_num]
-164     keyboard = [[opt] for opt in question_data["options"]]
-165         
-166     # Отправляем вопрос с изображением
-167     await update.message.reply_photo(
-168         photo=question_data["image"],
-169         caption=f"❓ Вопрос {question_num + 1}/10:\n\n{question_data['question']}",
-170         reply_markup=ReplyKeyboardMarkup(keyboard, resize_keyboard=True, one_time_keyboard=True)
-171     )   
-172     
-173 async def handle_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
-174     """Обработка ответа пользователя"""
-175     answer = update.message.text
-176     question_num = len(context.user_data['answers'])
-177     context.user_data['answers'].append(answer)
-178         
-179     # Анализируем ответ для определения черт личности
-180     analyze_personality_traits(context.user_data, question_num, answer)
-181         
-182     if question_num < len(questions) - 1:  # Задаем следующий вопрос
-183         await ask_question(update, context, question_num + 1)
-184         return QUESTIONS[question_num + 1]
-185     else:  # Все вопросы пройдены
-186         return await show_result(update, context)
-187         
-188 def analyze_personality_traits(user_data, question_num, answer):
-189     """Сложный анализ черт личности на основе ответов"""
-190     traits = user_data['personality_traits']
-191     answer_index = questions[question_num]["options"].index(answer)
-192         
-193     if question_num == 0:
-194         # Альтруизм vs Эгоизм
-195         if answer_index == 0: traits['altruism'] += 3
-196         elif answer_index == 1: traits['logic'] += 2
-197         elif answer_index == 2: traits['morality'] += 2
-198         else: traits['altruism'] -= 2 
-199         
-200     elif question_num == 1:
-201         # Социальность vs Одиночество
-208         else: traits['morality'] += 1
-209         
-210     elif question_num == 2:
-211         # Мораль vs Прагматизм
-212         if answer_index == 0: traits['morality'] += 3
-213         elif answer_index == 1: traits['power'] += 2
-214         elif answer_index == 2: traits['altruism'] -= 2
-215         elif answer_index == 3: traits['power'] += 3
-216         else: traits['altruism'] += 2 
-217         
-218     elif question_num == 3:
-219         # Логика vs Риск
-220         if answer_index == 0: traits['morality'] += 2
-221         elif answer_index == 1: traits['logic'] += 3
-222         elif answer_index == 2: traits['social'] += 2
-223         elif answer_index == 3: traits['risk'] += 3
-224         else: traits['logic'] += 2
-225   
-226     elif question_num == 4:
-227         # Доверие vs Подозрительность
-228         if answer_index == 0: traits['altruism'] += 1
-229         elif answer_index == 1: traits['social'] -= 2
-230         elif answer_index == 2: traits['power'] += 2
-231         elif answer_index == 3: traits['social'] -= 1
-232         else: traits['altruism'] += 2
-233   
-234     elif question_num == 5:
-235         # Прощение vs Месть
-236         if answer_index == 0: traits['altruism'] += 2
-237         elif answer_index == 1: traits['logic'] += 1
-238         elif answer_index == 2: traits['risk'] += 2
-239         elif answer_index == 3: traits['power'] += 2
-240         else: traits['logic'] += 1
-241   
-242     elif question_num == 6:
-243         # Эмоции vs Хладнокровие
-244         if answer_index == 0: traits['logic'] -= 2
-245         elif answer_index == 1: traits['logic'] += 3
-246         elif answer_index == 2: traits['social'] += 1
-247         elif answer_index == 3: traits['altruism'] -= 2
-248         else: traits['logic'] += 2
-249   
-250     elif question_num == 7:
-251         # Философия жизни
-252         if answer_index == 0: traits['morality'] += 3
-253         elif answer_index == 1: traits['power'] += 2
-254         elif answer_index == 2: traits['power'] += 1
-255         elif answer_index == 3: traits['altruism'] += 2
-256         else: traits['logic'] += 2
-257   
-258     elif question_num == 8:
-259         # Отношение к дружбе
-260         if answer_index == 0: traits['morality'] += 3
-261         elif answer_index == 1: traits['social'] -= 1
-262         elif answer_index == 2: traits['power'] += 2
-263         elif answer_index == 3: traits['social'] -= 2
-264         else: traits['altruism'] += 1
-265   
-266     elif question_num == 9:
-267         # Ценность победы
-268         if answer_index == 0: traits['altruism'] += 3
-269         elif answer_index == 1: traits['power'] += 2
-270         elif answer_index == 2: traits['power'] += 1
-271         elif answer_index == 3: traits['risk'] += 2
-272         else: traits['logic'] += 1
-273 
-274 def determine_character(user_data):
-275     """Сложная логика определения персонажа на основе анализа личности"""
-276     traits = user_data['personality_traits']
-277     answers = user_data['answers']
-278
-279     character_scores = {char: 0 for char in characters.keys()}
-280 
-281     # Базовое распределение по доминирующим чертам
-282     if traits['altruism'] > 5:
-283         character_scores["Сон Ги-хун"] += 3
-284         character_scores["Али Абдул"] += 2
-285 
-286     if traits['logic'] > 5:
-287         character_scores["Кан Сэбёк"] += 3
-288         character_scores["Хан Мин-ё"] += 2
-289         character_scores["Хван Джун-хо"] += 1
-290 
-291     if traits['morality'] > 5:
-292         character_scores["Али Абдул"] += 3
-293         character_scores["Сон Ги-хун"] += 2
-294 
-295     if traits['power'] > 5:
-296         character_scores["Чо Сан-у"] += 3
-297         character_scores["Чан Док-су"] += 2
-298         character_scores["Хан Мин-ё"] += 1
-299         
-300     if traits['social'] < 0:
-301         character_scores["Кан Сэбёк"] += 2
-302         character_scores["О Иль-нам"] += 1
-303         
-304     if traits['risk'] > 4:
-305         character_scores["Чан Док-су"] += 2
-306         character_scores["Хван Джун-хо"] += 1
-307         
-308     # Дополнительные факторы на основе конкретных ответов
-309     for i, answer in enumerate(answers):
-310         answer_lower = answer.lower()
-311         
-312         if "деньги" in answer_lower or "богатство" in answer_lower:
-313             character_scores["Чо Сан-у"] += 1
-314             
-315         if "семья" in answer_lower:
-316             character_scores["Сон Ги-хун"] += 2
-317             character_scores["Али Абдул"] += 1
-318             
-319         if "наблюдать" in answer_lower or "анализировать" in answer_lower:
-320             character_scores["О Иль-нам"] += 2
-321             character_scores["Хан Мин-ё"] += 1
-322             
-323         if "сильнейший" in answer_lower or "власть" in answer_lower:
-324             character_scores["Чан Док-су"] += 2
-325             character_scores["Чо Сан-у"] += 1
-326             
-327         if "компромисс" in answer_lower or "выживание" in answer_lower:
-328             character_scores["Ми-нёо (Доктор)"] += 2
-329         
-330     # Возвращаем персонажа с максимальным количеством очков
-331     return max(character_scores, key=character_scores.get)
-332     
-333 async def show_result(update: Update, context: ContextTypes.DEFAULT_TYPE):
-334     """Показываем детализированный результат с изображением персонажа"""
-335     character = determine_character(context.user_data)
-336     result = characters[character]
-337     traits = context.user_data['personality_traits']
-338         
-339     # Анализ доминирующих черт
-340     dominant_trait = max(traits, key=traits.get)
-341     trait_descriptions = {
-342         'altruism': '🤝 Альтруизм и забота о других',
-343         'logic': '🧠 Логика и рациональность',  
-344         'morality': '⚖️ Мораль и принципы',
-345         'social': '👥 Социальность и общительность',
 
-'risk': '🎯 Риск и авантюризм',
-347         'power': '💪 Стремление к власти и контролю'
-348     }
-349 
-350     # Отправляем результат с изображением персонажа
-351     await update.message.reply_photo(
-352         photo=result["image"],
-353         caption=f"🎉 ТВОЙ РЕЗУЛЬТАТ!\n\n"
-354                 f"👤 ТЫ - {character.upper()}!\n\n"
-355                 f"{result['description']}\n\n"
-356                 f"🌟 КЛЮЧЕВЫЕ ЧЕРТЫ:\n" + "\n".join(f"• {trait}" for trait in result['traits']) +
-357                 f"\n\n⚡ ДОМИНИРУЮЩАЯ ЧЕРТА:\n{trait_descriptions[dominant_trait]}\n\n"
-358                 f"🔄 Хочешь пройти тест еще раз? Напиши /test",
-359         reply_markup=ReplyKeyboardMarkup([["🎮 Пройти еще раз"]], resize_keyboard=True)
-360     )
-361 
-362     return ConversationHandler.END
-363 
-364 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-365     """Отмена теста"""
-366     await update.message.reply_text(
-367         'Тест отменен. Напиши /start чтобы начать заново!',
-368         reply_markup=ReplyKeyboardMarkup([["🎮 Начать тест"]], resize_keyboard=True)
-369     )
-370     return ConversationHandler.END
-371 
-372 def main():
-373     """Основная функция"""
-374     application = Application.builder().token(TOKEN).build()
-375 
-376     # ConversationHandler для теста
-377     conv_handler = ConversationHandler(
-378         entry_points=[
-379             CommandHandler('test', start_test),
-380             MessageHandler(filters.Regex('^(🎮 Начать тест|🎮 Пройти еще раз)$'), start_test)
-381         ],
-382         states={state: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_answer)]
-383                 for state in QUESTIONS},
-384         fallbacks=[CommandHandler('cancel', cancel)]
-385     )
-386 
-387     application.add_handler(CommandHandler("start", start))
-388     application.add_handler(conv_handler)
-389 
-390     # Запускаем бота
-391     print("Бот запущен!")
-392     application.run_polling()
-393 
-394 if __name__ == '__main__':
-395     main()
-замени последних 5 персонажей на новых и 2 и 3 сезона
+499         'Тест отменен. Напиши /start чтобы начать заново!',
+500         reply_markup=ReplyKeyboardMarkup([["🎮 Начать тест"]], resize_keyboard=True)
+501     )   
+502     return ConversationHandler.END
+503     
+504 def main():
+505     """Основная функция"""
+506     application = Application.builder().token(TOKEN).build()
+507     
+508     # ConversationHandler для теста
+509     conv_handler = ConversationHandler(
+510         entry_points=[
+511             CommandHandler('test', start_test),
+512             MessageHandler(filters.Regex('^(🎮 Начать тест|🎮 Пройти еще раз)$'), start_test)
+513         ],
+514         states={state: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_answer)]
+515                 for state in QUESTIONS},
+516         fallbacks=[CommandHandler('cancel', cancel)]
+517     )
+518     
+519     application.add_handler(CommandHandler("start", start))
+520     application.add_handler(conv_handler)
+521         
+522     # Запускаем бота
+523     print("Бот запущен!")
+524     application.run_polling()
+525         
+526 if name == '__main__':
+527     main()
